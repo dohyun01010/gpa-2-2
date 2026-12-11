@@ -47,8 +47,25 @@ button,input{font:inherit;color:inherit}
 .reset:hover{color:var(--red)}.reset:active{transform:scale(.97)}
 .login{width:100%;display:flex;flex-direction:column;gap:4px;margin:6px 0 2px;text-align:left}
 .login[hidden]{display:none}
-.login input{height:44px;width:100%;border:0;border-bottom:1px solid var(--rule);background:transparent;border-radius:0;padding:0 4px;font-size:15px;transition:border-color .15s}
-.login input:focus{outline:none;border-bottom:2px solid var(--blue)}
+.login input,.mkd input{height:44px;width:100%;border:0;border-bottom:1px solid var(--rule);background:transparent;border-radius:0;padding:0 4px;font-size:15px;transition:border-color .15s}
+.login input:focus,.mkd input:focus{outline:none;border-bottom:2px solid var(--blue)}
+.new{display:flex;align-items:center;gap:10px;margin-top:2px;padding-top:10px;border-top:1px dashed var(--rule);font-size:12px;color:var(--mute)}
+.ghost{flex:1;height:44px;border:1px solid var(--ink);background:transparent;color:var(--ink);font-weight:600;cursor:pointer;transition:background .15s}
+.ghost:hover{background:var(--track)}.ghost:active{transform:scale(.98)}
+.mkd{border:0;padding:24px 24px 18px;width:min(380px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;background:var(--card);color:var(--ink);box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.mkd::backdrop{background:rgba(20,18,14,.45)}
+.mkd h2{margin:0;font-size:18px;font-weight:700;text-align:center}
+.mkd .lead{font-size:12px;line-height:1.6;color:var(--mute);margin:8px 0 0;text-align:center}
+.mkd .lead b{color:var(--ink);font-weight:600}
+.mkd label{display:block;font-size:13px;font-weight:600;margin-top:14px}
+.mkd input{color:var(--ink)}
+.mkd .hint{display:block;font-size:11px;color:var(--mute);min-height:16px;margin-top:3px}
+.mkd .hint.ok{color:var(--blue)}.mkd .hint.no{color:var(--red)}
+.mkd input.no{border-bottom-color:var(--red)}
+.mkd .show{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:400;color:var(--mute);margin-top:12px;min-height:32px;cursor:pointer}
+.mkd .show input{width:16px;height:16px;margin:0;accent-color:var(--blue)}
+.mkd .note{font-size:11px;color:var(--mute);margin:8px 0 4px;line-height:1.5}
+.mkd .lb{justify-content:flex-end}.mkd .go{flex:0 0 120px}
 .lb{display:flex;align-items:center;gap:12px;margin-top:6px}
 .go{flex:1;height:44px;border:0;background:var(--ink);color:var(--card);font-weight:600;cursor:pointer;transition:opacity .15s}
 .go:hover{opacity:.85}.go:active{transform:scale(.98)}.go:disabled{opacity:.5;cursor:default}
@@ -70,11 +87,32 @@ button,input{font:inherit;color:inherit}
     <form class="login" id="login" hidden>
       <input id="lid" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="아이디" aria-label="아이디">
       <input id="lpw" name="password" type="password" autocomplete="current-password" placeholder="비밀번호" aria-label="비밀번호">
-      <div class="lb"><button type="submit" class="go" id="lgo">로그인</button><button type="button" class="reset" id="lmk">계정 만들기</button></div>
+      <div class="lb"><button type="submit" class="go" id="lgo">로그인</button></div>
       <div class="err" id="lerr" role="alert"></div>
+      <div class="new"><span>처음이라면</span><button type="button" class="ghost" id="lmk">계정 만들기</button></div>
     </form>
     <button class="reset" id="auth" hidden>로그아웃</button><button class="reset" id="reset">모두 지우기</button></div>
 </aside>
+<dialog class="mkd" id="mkd" aria-labelledby="mkt">
+  <form id="mkf" novalidate>
+    <h2 id="mkt">계정 만들기</h2>
+    <p class="lead">이메일 없이 <b>아이디</b>와 <b>비밀번호</b>만 정하면 돼요. 만든 아이디로 로그인하면 어느 기기에서든 같은 점수가 보여요.</p>
+    <div class="dash"></div>
+    <label for="mid">아이디</label>
+    <input id="mid" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="예: dohyun07" aria-describedby="hid">
+    <small class="hint" id="hid">영문 소문자·숫자 3~20자 (. _ - 가능)</small>
+    <label for="mpw">비밀번호</label>
+    <input id="mpw" type="password" autocomplete="new-password" placeholder="6자 이상" aria-describedby="hpw">
+    <small class="hint" id="hpw">6자 이상</small>
+    <label for="mpw2">비밀번호 확인</label>
+    <input id="mpw2" type="password" autocomplete="new-password" placeholder="한 번 더 입력" aria-describedby="hpw2">
+    <small class="hint" id="hpw2">위와 똑같이 입력</small>
+    <label class="show"><input type="checkbox" id="mshow"> 비밀번호 보기</label>
+    <p class="note">비밀번호는 메일로 찾을 수 없어요. 잊어버리면 관리자에게 말해 주세요.</p>
+    <div class="err" id="merr" role="alert"></div>
+    <div class="lb"><button type="button" class="reset" id="mcancel">취소</button><button type="submit" class="go" id="mgo" disabled>만들기</button></div>
+  </form>
+</dialog>
 
 <style>
 .grid{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;align-items:start}
@@ -172,18 +210,56 @@ window.__fbStart=api=>{
   if(!api){status('Firebase 설정 전 · 이 기기에만 저장됨');btn.hidden=true;form.hidden=true;return}
   const MSG={'auth/invalid-credential':'아이디나 비밀번호가 틀렸어요','auth/wrong-password':'아이디나 비밀번호가 틀렸어요','auth/user-not-found':'아이디나 비밀번호가 틀렸어요','auth/invalid-email':'아이디 형식이 맞지 않아요','auth/email-already-in-use':'이미 있는 아이디예요','auth/weak-password':'비밀번호는 6자 이상','auth/admin-restricted-operation':'새 계정 만들기는 막혀 있어요','auth/operation-not-allowed':'새 계정 만들기는 막혀 있어요','auth/too-many-requests':'시도가 너무 많아요. 잠시 뒤에 다시','auth/network-request-failed':'인터넷 연결을 확인해 주세요'};
   let busy=false;
-  const go=async make=>{
-    if(busy)return;
+  const ID_RE=/^[a-z0-9._-]{3,20}$/;
+  form.onsubmit=async e=>{
+    e.preventDefault();if(busy)return;
     const id=$('lid').value.trim().toLowerCase(),pw=$('lpw').value;
-    if(!/^[a-z0-9._-]{3,20}$/.test(id))return err('아이디는 영문 소문자·숫자 3~20자');
+    if(!ID_RE.test(id))return err('아이디는 영문 소문자·숫자 3~20자');
     if(pw.length<6)return err('비밀번호는 6자 이상');
     busy=true;err('');$('lgo').disabled=true;
-    try{await (make?api.signUp:api.signIn)(id,pw);$('lpw').value=''}
+    try{await api.signIn(id,pw);$('lpw').value=''}
     catch(e){err(MSG[e&&e.code]||'로그인 실패 · '+((e&&e.code)||''))}
     busy=false;$('lgo').disabled=false;
   };
-  form.onsubmit=e=>{e.preventDefault();go(false)};
-  $('lmk').onclick=()=>go(true);
+  // 계정 만들기: 다이얼로그 (칸마다 바로바로 조건 안내, 다 맞아야 만들기 버튼 켜짐)
+  const dlg=$('mkd'),merr=t=>{$('merr').textContent=t||''};
+  const hint=(id,state,text)=>{const h=$(id);h.textContent=text;h.className='hint'+(state?' '+state:'')};
+  const check=()=>{
+    const idEl=$('mid'),low=idEl.value.toLowerCase();if(idEl.value!==low)idEl.value=low;
+    const id=low.trim(),pw=$('mpw').value,pw2=$('mpw2').value;
+    let idOk=false,pwOk=false,p2Ok=false;
+    if(!id)hint('hid','','영문 소문자·숫자 3~20자 (. _ - 가능)');
+    else if(/[^a-z0-9._-]/.test(id))hint('hid','no','영문 소문자, 숫자, . _ - 만 쓸 수 있어요');
+    else if(id.length<3)hint('hid','no',`${3-id.length}자 더 필요해요`);
+    else if(id.length>20)hint('hid','no','20자까지만 돼요');
+    else{idOk=true;hint('hid','ok','쓸 수 있는 형식이에요')}
+    if(!pw)hint('hpw','','6자 이상');
+    else if(pw.length<6)hint('hpw','no',`${6-pw.length}자 더 필요해요`);
+    else{pwOk=true;hint('hpw','ok','좋아요')}
+    if(!pw2)hint('hpw2','','위와 똑같이 입력');
+    else if(pw2!==pw)hint('hpw2','no','위 비밀번호와 달라요');
+    else{p2Ok=true;hint('hpw2','ok','일치해요')}
+    idEl.classList.toggle('no',!!id&&!idOk);$('mpw').classList.toggle('no',!!pw&&!pwOk);$('mpw2').classList.toggle('no',!!pw2&&!p2Ok);
+    $('mgo').disabled=busy||!(idOk&&pwOk&&p2Ok);
+    return idOk&&pwOk&&p2Ok;
+  };
+  ['mid','mpw','mpw2'].forEach(k=>$(k).addEventListener('input',()=>{merr('');check()}));
+  $('mshow').onchange=e=>{const t=e.target.checked?'text':'password';$('mpw').type=t;$('mpw2').type=t};
+  const openDlg=()=>{$('mid').value=$('lid').value.trim().toLowerCase();$('mpw').value='';$('mpw2').value='';$('mshow').checked=false;$('mpw').type=$('mpw2').type='password';merr('');check();
+    if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','');
+    ($('mid').value?$('mpw'):$('mid')).focus()};
+  const closeDlg=()=>{if(dlg.open){dlg.close?dlg.close():dlg.removeAttribute('open')}$('mpw').value='';$('mpw2').value=''};
+  $('lmk').onclick=openDlg;
+  $('mcancel').onclick=closeDlg;
+  dlg.addEventListener('click',e=>{if(e.target===dlg)closeDlg()});
+  $('mkf').onsubmit=async e=>{
+    e.preventDefault();if(busy||!check())return;
+    const id=$('mid').value.trim(),pw=$('mpw').value;
+    busy=true;merr('');$('mgo').disabled=true;$('mgo').textContent='만드는 중';
+    try{await api.signUp(id,pw);$('lid').value=id;closeDlg()}
+    catch(e){merr(e&&e.code==='auth/email-already-in-use'?'이미 누가 쓰는 아이디예요. 다른 아이디로 해 주세요':(MSG[e&&e.code]||'계정 만들기 실패 · '+((e&&e.code)||'')));if(e&&e.code==='auth/email-already-in-use')$('mid').focus()}
+    busy=false;$('mgo').textContent='만들기';check();
+  };
   btn.onclick=()=>api.signOut();
   // 여러 사람이 한 기기를 쓸 수 있으므로: 이 기기의 점수가 누구 것인지 기록하고,
   // 로그아웃하거나 다른 계정이 들어오면 화면·기기 저장값을 비움 (남의 점수가 새 계정에 올라가는 것 방지)
