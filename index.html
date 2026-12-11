@@ -184,10 +184,21 @@ window.__fbStart=api=>{
   form.onsubmit=e=>{e.preventDefault();go(false)};
   $('lmk').onclick=()=>go(true);
   btn.onclick=()=>api.signOut();
+  // 여러 사람이 한 기기를 쓸 수 있으므로: 이 기기의 점수가 누구 것인지 기록하고,
+  // 로그아웃하거나 다른 계정이 들어오면 화면·기기 저장값을 비움 (남의 점수가 새 계정에 올라가는 것 방지)
+  const OWN='gpa-2-2-owner';
+  const getOwn=()=>{try{return localStorage.getItem(OWN)||''}catch(e){return''}};
+  const setOwn=v=>{try{v?localStorage.setItem(OWN,v):localStorage.removeItem(OWN)}catch(e){}};
+  const wipe=()=>{clearTimeout(timer);pendingRemote=null;dirty=false;S=SEED();lockW();booting=true;draw();booting=false};
+  let prev=null;
   api.onUser(u=>{
     if(unsub){unsub();unsub=null}
     ref=null;ready=false;
-    if(!u){form.hidden=false;btn.hidden=true;status('로그인하면 모든 기기에 동기화');return}
+    if(!u){
+      if(prev||getOwn()){wipe();setOwn('')}
+      prev=null;form.hidden=false;btn.hidden=true;status('로그인하면 모든 기기에 동기화');return}
+    const own=getOwn();if(own&&own!==u.uid)wipe();
+    setOwn(u.uid);prev=u.uid;
     form.hidden=true;btn.hidden=false;err('');status('불러오는 중');
     ref=api.ref(u.uid);let first=true;
     unsub=ref.onSnapshot(snap=>{
@@ -203,16 +214,17 @@ window.__fbStart=api=>{
   });
 };
 
-// 입력한 칸만 계산: 빈칸은 점수에도 공제에도 들어가지 않음
+// 입력한 칸만 계산: 빈칸·범위 밖 값은 점수에도 공제에도 들어가지 않음 (범위 밖은 빨간 경고만)
+const ok=(v,max)=>has(v)&&num(v)>=0&&num(v)<=num(max);
 function subj(s){
   const p=num(s.p),ep=100-p;let got=0,lost=0,filled=0;
-  s.items.forEach(x=>{if(has(x.s)){const c=x.of?num(x.s)/x.of*num(x.m):num(x.s);got+=c;lost+=num(x.m)-c;filled++}});
-  let ex=0;if(ep>0&&has(s.e)){ex=num(s.e)/100*ep;lost+=ep-ex;filled++}
+  s.items.forEach(x=>{if(ok(x.s,x.of||x.m)){const c=x.of?num(x.s)/x.of*num(x.m):num(x.s);got+=c;lost+=num(x.m)-c;filled++}});
+  let ex=0;if(ep>0&&ok(s.e,100)){ex=num(s.e)/100*ep;lost+=ep-ex;filled++}
   return{cur:got+ex,lost,filled,p,ep,ex};
 }
 
 const wsum=S.reduce((a,s)=>a+100*W[s.n],0);
-function contrib(x){return has(x.s)?(x.of?num(x.s)/x.of*num(x.m):num(x.s)):0}
+function contrib(x){return ok(x.s,x.of||x.m)?(x.of?num(x.s)/x.of*num(x.m):num(x.s)):0}
 function draw(){
   $('rows').innerHTML=S.map((s,i)=>`<div class="rw"><div class="h"><span>${esc(s.n)} ×${fmt(s.w)}</span><span class="num"><b id="rv${i}"></b><em id="rl${i}"></em></span></div></div>`).join('');
   $('list').innerHTML=S.map((s,i)=>`<section class="card" data-i="${i}">
@@ -240,11 +252,11 @@ function calc(){
     $('rl'+i).textContent=lost>0.0001?`−${fmt(lost*w)}`:'';
     const sec=document.querySelector(`.card[data-i="${i}"]`);const warn=[];
     s.items.forEach((x,j)=>{
-      const d=has(x.s)?num(x.m)-contrib(x):0;$(`d${i}_${j}`).textContent=d>0.0001?`−${fmt(d)}`:'';
+      const d=ok(x.s,x.of||x.m)?num(x.m)-contrib(x):0;$(`d${i}_${j}`).textContent=d>0.0001?`−${fmt(d)}`:'';
       const bad=has(x.s)&&(num(x.s)>num(x.of||x.m)||num(x.s)<0);
       sec.querySelector(`.f[data-j="${j}"] input`).classList.toggle('bad',bad);if(bad)warn.push(`${x.n}: 0~${fmt(x.of||x.m)}점`);
     });
-    if(s.p<100){const de=has(s.e)?(100-num(s.p))-r.ex:0;$('de'+i).textContent=de>0.0001?`−${fmt(de)}`:'';
+    if(s.p<100){const de=ok(s.e,100)?(100-num(s.p))-r.ex:0;$('de'+i).textContent=de>0.0001?`−${fmt(de)}`:'';
       const eb=has(s.e)&&(num(s.e)>100||num(s.e)<0);sec.querySelector('[data-k="e"]').classList.toggle('bad',eb);if(eb)warn.push('시험: 0~100점')}
     $('w'+i).textContent=warn.join(' · ');
   });
