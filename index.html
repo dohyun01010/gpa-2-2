@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2-2 기말 가중총점</title>
+<meta name="description" content="과목별 수행평가 득점과 기말고사 원점수를 넣으면 비율대로 환산하고 가중치를 곱해 가중총점과 깎인 점수를 보여주는 성적 계산기. 베이지 바탕에 흰 영수증 종이, 고정폭 글꼴, 점선 구분선과 합계에만 파란 게이지가 있는 계산서 스타일 태블릿 화면.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Nanum+Gothic+Coding:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE 영수증처럼 담백하고 정확하게
+   IDEA 가중총점 계산서 — 왼쪽 영수증, 오른쪽 과목별 쪽지
+   PICTURE 맨 아래 굵은 합계 + 파란 게이지
+   COLOUR 베이지 바탕, 흰 종이, 잉크 검정, 게이지 파랑, 공제만 빨강
+   TYPE IBM Plex Mono + 나눔고딕코딩, LAYOUT 태블릿 2단, 폰 1단 */
+:root{color-scheme:light dark;--bg:light-dark(#E7E3DA,#15140F);--card:light-dark(#FFFFFF,#24221C);--ink:light-dark(#1A1A1A,#ECE8DF);--mute:light-dark(#5C5A55,#A39E93);--rule:light-dark(#1A1A1A,#8C877C);--blue:light-dark(#3182F6,#5A9BFF);--red:light-dark(#B3261E,#FF7A70);--track:light-dark(#EEEAE2,#3A372F)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Mono","Nanum Gothic Coding",ui-monospace,monospace;-webkit-font-smoothing:antialiased;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.dash{border-top:1px dashed var(--rule);margin:10px 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:flex;gap:24px;padding:clamp(16px,3vw,32px);max-width:1400px;margin:0 auto;align-items:flex-start}
+.side{width:360px;flex:none;position:sticky;top:clamp(16px,3vw,32px);background:var(--card);padding:26px 24px 20px;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(0,0,0,.12);max-height:calc(100vh - 64px);overflow:auto}
+.side h1{margin:0;font-size:18px;font-weight:700;text-align:center}
+.side .date{font-size:12px;color:var(--mute);text-align:center;margin-top:2px}
+.gauge{height:6px;background:var(--track);border-radius:3px;overflow:hidden}
+.gauge i{display:block;height:100%;background:var(--blue);border-radius:3px;transition:width .3s cubic-bezier(.2,.8,.2,1)}
+.rows{display:flex;flex-direction:column;gap:6px}
+.rw{display:flex;flex-direction:column;gap:4px}
+.rw .h{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.rw b{font-weight:600}.rw em{font-style:normal;color:var(--red);font-size:12px;margin-left:6px}
+.tot{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.tot span{font-size:15px;font-weight:700}
+.tot .big{font-size:clamp(30px,3.6vw,38px);font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.tg{height:10px;border-radius:5px;margin:8px 0 6px}.tg i{border-radius:5px}
+.line{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+.lost{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--red);margin-top:2px}
+.foot{display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--mute);text-align:center}
+.reset{border:0;background:none;color:var(--mute);font-size:12px;min-height:44px;padding:0;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;transition:color .15s}
+.reset:hover{color:var(--red)}.reset:active{transform:scale(.97)}
+@media(max-width:820px){.app{flex-direction:column;align-items:stretch}.side{width:100%;position:static;max-height:none}.grid{width:100%}}
+</style>
+<div class="app">
+<aside class="side" aria-live="polite">
+  <h1>가중총점 계산서</h1>
+  <div class="date">2학기 기말 · 9과목</div>
+  <div class="dash"></div>
+  <div class="rows" id="rows"></div>
+  <div class="dash"></div>
+  <div class="tot"><span>합계</span><span class="big num" id="total">0</span></div>
+  <div class="gauge tg"><i id="tg" style="width:0"></i></div>
+  <div class="line num" id="of"></div>
+  <div class="lost num"><span>공제</span><span id="lost"></span></div>
+  <div class="dash"></div>
+  <div class="foot"><span id="sync"></span><button class="reset" id="auth" hidden>Google로 로그인</button><button class="reset" id="reset">모두 지우기</button></div>
+</aside>
+
+<style>
+.grid{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;align-items:start}
+.card{background:var(--card);padding:16px 18px;display:flex;flex-direction:column;gap:8px;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.ch{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding-bottom:8px;border-bottom:1px dashed var(--rule)}
+.ch .n{font-size:16px;font-weight:700}
+.chip{font-size:11px;color:var(--mute);white-space:nowrap}
+.sc{font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.2}
+.sc small{font-size:13px;font-weight:500;color:var(--mute);letter-spacing:0}
+.dl{font-size:12px;color:var(--red);min-height:18px}
+.fields{display:flex;flex-direction:column;gap:2px;margin-top:4px;padding-top:6px;border-top:1px dashed var(--rule)}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 88px;gap:10px;align-items:center}
+.f .t{display:flex;flex-direction:column;line-height:1.3}
+.f .t span{font-size:14px}
+.f .t small{font-size:11px;color:var(--mute)}
+.f .t small em{font-style:normal;color:var(--red);margin-left:6px}
+.f input{height:44px;width:100%;border:0;border-bottom:1px solid var(--rule);background:transparent;border-radius:0;padding:0 4px;font-size:17px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums;-moz-appearance:textfield;transition:border-color .15s,background .15s}
+.f input::-webkit-inner-spin-button{-webkit-appearance:none}
+.f input::placeholder{color:var(--mute);opacity:.6}
+.f input:hover{background:var(--track)}
+.f input:focus{outline:none;border-bottom:2px solid var(--blue)}
+.f input.bad{border-bottom:2px solid var(--red);color:var(--red)}
+.sep{border-top:1px dashed var(--rule);opacity:.4;margin:6px 0}
+.w{font-size:11px;color:var(--red)}
+.w:empty{display:none}
+</style>
+<main class="grid" id="list"></main>
+</div>
+
+<script>
+{
+const KEY='gpa-weighted-2-2-v3',OLDKEY='gpa-weighted-2-2-v2';
+const it=(n,m,of)=>of?({n,m,s:'',of}):({n,m,s:''});
+const SEED=()=>[
+ {n:'자설',p:60,items:[it('수행',60)]},
+ {n:'일본어',p:40,items:[it('padlet',10),it('단어',15),it('노래',15)]},
+ {n:'영어',p:60,items:[it('듣기',20),it('쓰기',20),it('단어',20)]},
+ {n:'회로',p:50,items:[it('태도',20),it('유도',20),it('AI',10)]},
+ {n:'설계',p:80,items:[it('수행 1',40),it('수행 2',40)]},
+ {n:'사회',p:60,items:[it('발표',20),it('서술',20),it('법',20)]},
+ {n:'반장',p:80,items:[it('수행',80)]},
+ {n:'실무',p:80,items:[it('제림쌤',20,100),it('지선쌤',20,100),it('경수쌤',40,100)]},
+ {n:'체육',p:100,items:[it('기본점수',10),it('서브',30),it('경기 1',30),it('경기 2',30)]}
+].map(s=>({...s,w:1,e:''}));
+let S;
+const W={'자설':3,'일본어':3,'영어':3,'회로':3,'설계':3,'사회':3,'반장':3,'실무':6,'체육':2};
+const lockW=()=>S.forEach(s=>s.w=W[s.n]);
+// 구조(과목·비율·항목·배점)는 항상 메모 기준, 저장값에서는 득점과 시험 점수만 가져옴
+// legacy: 예전 저장본은 미입력도 0으로 저장돼 있어서, 0은 미입력으로 되돌림
+function norm(v,legacy){
+  if(!Array.isArray(v)||!v.length)return null;
+  const base=SEED();const keep=x=>x!=null&&x!==''&&!(legacy&&Number(x)===0);
+  base.forEach(b=>{const o=v.find(s=>s&&s.n===b.n);if(!o)return;
+    if(keep(o.e))b.e=o.e;
+    b.items.forEach(x=>{const ox=Array.isArray(o.items)&&o.items.find(y=>y&&y.n===x.n);if(ox&&keep(ox.s))x.s=ox.s});});
+  return base;
+}
+try{S=norm(JSON.parse(localStorage.getItem(KEY)))||norm(JSON.parse(localStorage.getItem(OLDKEY)),true)}catch(e){}
+if(!S)S=SEED();lockW();
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const has=v=>v!==''&&v!=null&&isFinite(parseFloat(v));
+const num=v=>has(v)?parseFloat(v):0;
+const fmt=n=>(Math.round(n*100)/100).toLocaleString('ko-KR',{maximumFractionDigits:2});
+let ref=null,ready=false,dirty=false,writing=false,again=false,timer=0,pendingRemote=null,booting=true;
+const status=t=>{const el=$('sync');if(el)el.textContent=t};
+async function flush(){
+  if(!ref||!ready)return;
+  if(writing){again=true;return}
+  writing=true;status('저장 중');
+  try{await ref.set({subjects:JSON.parse(JSON.stringify(S)),at:Date.now(),v:3});dirty=false;status('저장됨')}
+  catch(e){status('저장 실패 · 이 기기엔 남아 있음')}
+  writing=false;if(again){again=false;flush()}
+}
+const save=()=>{
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  if(booting)return;
+  dirty=true;clearTimeout(timer);if(ref&&ready)timer=setTimeout(flush,600);
+};
+function applyRemote(v,legacy){
+  const n=norm(v,legacy);if(!n||JSON.stringify(n)===JSON.stringify(S))return;
+  const a=document.activeElement;
+  if(a&&a.closest&&a.closest('#list')&&a.tagName==='INPUT'){pendingRemote=n;return}
+  S=n;lockW();booting=true;draw();booting=false;
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(pendingRemote&&!document.activeElement?.closest?.('#list input')){const n=pendingRemote;pendingRemote=null;applyRemote(n)}},0));
+// Firebase 연결: 아래 module 스크립트가 window.__fbStart를 호출
+let unsub=null;
+window.__fbStart=api=>{
+  const btn=$('auth');
+  if(!api){status('Firebase 설정 전 · 이 기기에만 저장됨');btn.hidden=true;return}
+  btn.hidden=false;
+  btn.onclick=()=>api.user?api.signOut():api.signIn();
+  api.onUser(u=>{
+    if(unsub){unsub();unsub=null}
+    ref=null;ready=false;
+    if(!u){btn.textContent='Google로 로그인';status('로그인하면 모든 기기에 동기화');return}
+    btn.textContent='로그아웃';status('불러오는 중');
+    ref=api.ref(u.uid);let first=true;
+    unsub=ref.onSnapshot(snap=>{
+      if(first){
+        if(snap.metadata&&snap.metadata.fromCache&&!snap.exists)return;
+        first=false;ready=true;
+        if(snap.exists){const d=snap.data();if(dirty&&!norm(d&&d.subjects))flush();else{dirty=false;applyRemote(d&&d.subjects,false);status('저장됨 · '+(u.email||''))}}
+        else{flush()}
+        return;
+      }
+      if(snap.exists&&!writing&&!dirty){const d=snap.data();applyRemote(d&&d.subjects,false)}
+    },()=>status('불러오기 실패 · 이 기기에만 저장됨'));
+  });
+};
+
+// 입력한 칸만 계산: 빈칸은 점수에도 공제에도 들어가지 않음
+function subj(s){
+  const p=num(s.p),ep=100-p;let got=0,lost=0,filled=0;
+  s.items.forEach(x=>{if(has(x.s)){const c=x.of?num(x.s)/x.of*num(x.m):num(x.s);got+=c;lost+=num(x.m)-c;filled++}});
+  let ex=0;if(ep>0&&has(s.e)){ex=num(s.e)/100*ep;lost+=ep-ex;filled++}
+  return{cur:got+ex,lost,filled,p,ep,ex};
+}
+
+const wsum=S.reduce((a,s)=>a+100*W[s.n],0);
+function contrib(x){return has(x.s)?(x.of?num(x.s)/x.of*num(x.m):num(x.s)):0}
+function draw(){
+  $('rows').innerHTML=S.map((s,i)=>`<div class="rw"><div class="h"><span>${esc(s.n)} ×${fmt(s.w)}</span><span class="num"><b id="rv${i}"></b><em id="rl${i}"></em></span></div></div>`).join('');
+  $('list').innerHTML=S.map((s,i)=>`<section class="card" data-i="${i}">
+    <div class="ch"><span class="n">${esc(s.n)}</span><span class="chip">×${fmt(s.w)} · ${s.p<100?`수행 ${fmt(s.p)} : 시험 ${fmt(100-s.p)}`:'수행 100%'}</span></div>
+    <div class="sc num" id="sc${i}"></div>
+    <div class="dl num" id="dl${i}"></div>
+    <div class="fields">
+    ${s.items.map((x,j)=>`<label class="f" data-j="${j}"><span class="t"><span>${esc(x.n)}</span><small class="num">${x.of?`100점 입력 → ${fmt(x.m)}`:`/${fmt(x.m)}`}<em id="d${i}_${j}"></em></small></span>
+      <input type="number" inputmode="decimal" min="0" max="${esc(x.of||x.m)}" data-ik="s" value="${esc(x.s)}" placeholder="–"></label>`).join('')}
+    ${s.p<100?`<div class="sep"></div><label class="f"><span class="t"><span>기말 시험</span><small class="num">/100 · ${fmt(100-s.p)}%<em id="de${i}"></em></small></span>
+      <input type="number" inputmode="decimal" min="0" max="100" data-k="e" value="${esc(s.e)}" placeholder="–"></label>`:''}
+    </div>
+    <div class="w" id="w${i}"></div>
+  </section>`).join('');
+  calc();
+}
+function calc(){
+  let tot=0,tlost=0;
+  S.forEach((s,i)=>{
+    const r=subj(s),w=num(s.w),lost=r.lost;tlost+=lost*w;
+    tot+=r.cur*w;
+    $('sc'+i).innerHTML=r.filled?`${fmt(r.cur)}<small> → ${fmt(r.cur*w)}</small>`:'–';
+    $('dl'+i).style.color=r.filled&&lost>0.0001?'':'var(--mute)';$('dl'+i).textContent=!r.filled?'미입력':lost>0.0001?`공제 −${fmt(lost)} · 가중 −${fmt(lost*w)}`:'감점 없음';
+    $('rv'+i).textContent=r.filled?fmt(r.cur*w):'–';
+    $('rl'+i).textContent=lost>0.0001?`−${fmt(lost*w)}`:'';
+    const sec=document.querySelector(`.card[data-i="${i}"]`);const warn=[];
+    s.items.forEach((x,j)=>{
+      const d=has(x.s)?num(x.m)-contrib(x):0;$(`d${i}_${j}`).textContent=d>0.0001?`−${fmt(d)}`:'';
+      const bad=has(x.s)&&(num(x.s)>num(x.of||x.m)||num(x.s)<0);
+      sec.querySelector(`.f[data-j="${j}"] input`).classList.toggle('bad',bad);if(bad)warn.push(`${x.n}: 0~${fmt(x.of||x.m)}점`);
+    });
+    if(s.p<100){const de=has(s.e)?(100-num(s.p))-r.ex:0;$('de'+i).textContent=de>0.0001?`−${fmt(de)}`:'';
+      const eb=has(s.e)&&(num(s.e)>100||num(s.e)<0);sec.querySelector('[data-k="e"]').classList.toggle('bad',eb);if(eb)warn.push('시험: 0~100점')}
+    $('w'+i).textContent=warn.join(' · ');
+  });
+  $('total').textContent=fmt(tot);
+  $('of').innerHTML=`<span>만점 ${fmt(wsum)}</span><span>${fmt(tot/wsum*100)}%</span>`;
+  $('lost').textContent=tlost>0.0001?`−${fmt(tlost)}`:'0';
+  $('tg').style.width=Math.max(0,Math.min(100,tot/wsum*100))+'%';
+  save();
+}
+const L=$('list');
+L.addEventListener('input',e=>{
+  const t=e.target,sec=t.closest('.card');if(!sec)return;const s=S[+sec.dataset.i];
+  if(t.dataset.k==='e')s.e=t.value;
+  else if(t.dataset.ik==='s')s.items[+t.closest('.f').dataset.j].s=t.value;
+  calc();
+});
+let armed=false;
+$('reset').addEventListener('click',e=>{if(!armed){armed=true;e.target.textContent='한 번 더 누르면 초기화';setTimeout(()=>{armed=false;e.target.textContent='모두 지우기'},3000);return}
+  armed=false;e.target.textContent='모두 지우기';S=SEED();lockW();draw()});
+draw();booting=false;
+}
+</script>
+
+<!-- ===== Firebase 설정: 콘솔 > 프로젝트 설정 > 내 앱(웹)에서 복사한 값으로 바꾸기 ===== -->
+<script type="module">
+const firebaseConfig = {
+  apiKey: "AIzaSyAgVJj-wSvL0Mxq6-Vi__m0fHx_K68wZrc",
+  authDomain: "grade-calculator-976bd.firebaseapp.com",
+  projectId: "grade-calculator-976bd",
+  appId: "1:595340649744:web:fd212c0c5a0e2388267195"
+};
+if(!firebaseConfig.apiKey){window.__fbStart(null)}
+else{
+  const V='10.14.1',B=`https://www.gstatic.com/firebasejs/${V}/`;
+  const [{initializeApp},{getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut},{getFirestore,doc,onSnapshot,setDoc}]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
+  const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app),prov=new GoogleAuthProvider();
+  const api={user:null,
+    signIn:()=>signInWithPopup(auth,prov).catch(()=>signInWithRedirect(auth,prov)),
+    signOut:()=>signOut(auth),
+    onUser:cb=>onAuthStateChanged(auth,u=>{api.user=u;cb(u)}),
+    ref:uid=>{const d=doc(db,'grades',uid);return{
+      set:o=>setDoc(d,o),
+      onSnapshot:(cb,err)=>onSnapshot(d,s=>cb({exists:s.exists(),data:()=>s.data(),metadata:s.metadata}),err)}}};
+  window.__fbStart(api);
+}
+</script>
+</body>
+</html>
