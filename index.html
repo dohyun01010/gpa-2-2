@@ -198,7 +198,7 @@ window.__fbStart=api=>{
     ref=null;ready=false;
     if(!u){
       if(prev||getOwn()){wipe();setOwn('')}
-      prev=null;form.hidden=false;btn.hidden=true;status('로그인하면 모든 기기에 동기화');return}
+      prev=null;form.hidden=false;btn.hidden=true;status('로그인하면 계정으로 저장');return}
     const own=getOwn();if(own&&own!==u.uid)wipe();
     setOwn(u.uid);prev=u.uid;
     form.hidden=true;btn.hidden=false;err('');status('불러오는 중');
