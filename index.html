@@ -95,8 +95,10 @@ button,input{font:inherit;color:inherit}
 .f input{height:44px;width:100%;border:0;border-bottom:1px solid var(--rule);background:transparent;border-radius:0;padding:0 4px;font-size:17px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums;-moz-appearance:textfield;transition:border-color .15s,background .15s}
 .f input::-webkit-inner-spin-button{-webkit-appearance:none}
 .f input::placeholder{color:var(--mute);opacity:.6}
-.f input:hover{background:var(--track)}
-.f input:focus{outline:none;border-bottom:2px solid var(--blue)}
+.f input:placeholder-shown{background:var(--track)}
+.f input:hover{border-bottom-color:var(--ink)}
+.f input:focus,.f input:focus:placeholder-shown{outline:none;border-bottom:2px solid var(--blue);background:color-mix(in srgb,var(--blue) 12%,transparent)}
+.f .fx{height:44px;display:flex;align-items:center;justify-content:flex-end;padding:0 4px;font-size:17px;font-weight:600;border-bottom:1px dashed var(--rule)}
 .f input.bad{border-bottom:2px solid var(--red);color:var(--red)}
 .sep{border-top:1px dashed var(--rule);opacity:.4;margin:6px 0}
 .w{font-size:11px;color:var(--red)}
@@ -118,7 +120,7 @@ const SEED=()=>[
  {n:'사회',p:60,items:[it('발표',20),it('서술',20),it('법',20)]},
  {n:'반장',p:80,items:[it('수행',80)]},
  {n:'실무',p:80,items:[it('제림쌤',20,100),it('지선쌤',20,100),it('경수쌤',40,100)]},
- {n:'체육',p:100,items:[it('기본점수',10),it('서브',30),it('경기 1',30),it('경기 2',30)]}
+ {n:'체육',p:100,items:[{n:'기본점수',m:10,s:10,fixed:true},it('서브',30),it('경기 1',30),it('경기 2',30)]}
 ].map(s=>({...s,w:1,e:''}));
 let S;
 const W={'자설':3,'일본어':3,'영어':3,'회로':3,'설계':3,'사회':3,'반장':3,'실무':6,'체육':2};
@@ -130,7 +132,7 @@ function norm(v,legacy){
   const base=SEED();const keep=x=>x!=null&&x!==''&&!(legacy&&Number(x)===0);
   base.forEach(b=>{const o=v.find(s=>s&&s.n===b.n);if(!o)return;
     if(keep(o.e))b.e=o.e;
-    b.items.forEach(x=>{const ox=Array.isArray(o.items)&&o.items.find(y=>y&&y.n===x.n);if(ox&&keep(ox.s))x.s=ox.s});});
+    b.items.forEach(x=>{const ox=Array.isArray(o.items)&&o.items.find(y=>y&&y.n===x.n);if(ox&&keep(ox.s)&&!x.fixed)x.s=ox.s});});
   return base;
 }
 try{S=norm(JSON.parse(localStorage.getItem(KEY)))||norm(JSON.parse(localStorage.getItem(OLDKEY)),true)}catch(e){}
@@ -232,8 +234,8 @@ function draw(){
     <div class="sc num" id="sc${i}"></div>
     <div class="dl num" id="dl${i}"></div>
     <div class="fields">
-    ${s.items.map((x,j)=>`<label class="f" data-j="${j}"><span class="t"><span>${esc(x.n)}</span><small class="num">${x.of?`100점 입력 → ${fmt(x.m)}`:`/${fmt(x.m)}`}<em id="d${i}_${j}"></em></small></span>
-      <input type="number" inputmode="decimal" min="0" max="${esc(x.of||x.m)}" data-ik="s" value="${esc(x.s)}" placeholder="–"></label>`).join('')}
+    ${s.items.map((x,j)=>`<label class="f" data-j="${j}"><span class="t"><span>${esc(x.n)}</span><small class="num">${x.fixed?`/${fmt(x.m)} · 고정`:x.of?`100점 입력 → ${fmt(x.m)}`:`/${fmt(x.m)}`}<em id="d${i}_${j}"></em></small></span>
+      ${x.fixed?`<span class="fx num">${fmt(x.s)}</span>`:`<input type="number" inputmode="decimal" min="0" max="${esc(x.of||x.m)}" data-ik="s" value="${esc(x.s)}" placeholder="–">`}</label>`).join('')}
     ${s.p<100?`<div class="sep"></div><label class="f"><span class="t"><span>기말 시험</span><small class="num">/100 · ${fmt(100-s.p)}%<em id="de${i}"></em></small></span>
       <input type="number" inputmode="decimal" min="0" max="100" data-k="e" value="${esc(s.e)}" placeholder="–"></label>`:''}
     </div>
@@ -254,7 +256,7 @@ function calc(){
     s.items.forEach((x,j)=>{
       const d=ok(x.s,x.of||x.m)?num(x.m)-contrib(x):0;$(`d${i}_${j}`).textContent=d>0.0001?`−${fmt(d)}`:'';
       const bad=has(x.s)&&(num(x.s)>num(x.of||x.m)||num(x.s)<0);
-      sec.querySelector(`.f[data-j="${j}"] input`).classList.toggle('bad',bad);if(bad)warn.push(`${x.n}: 0~${fmt(x.of||x.m)}점`);
+      sec.querySelector(`.f[data-j="${j}"] input`)?.classList.toggle('bad',bad);if(bad)warn.push(`${x.n}: 0~${fmt(x.of||x.m)}점`);
     });
     if(s.p<100){const de=ok(s.e,100)?(100-num(s.p))-r.ex:0;$('de'+i).textContent=de>0.0001?`−${fmt(de)}`:'';
       const eb=has(s.e)&&(num(s.e)>100||num(s.e)<0);sec.querySelector('[data-k="e"]').classList.toggle('bad',eb);if(eb)warn.push('시험: 0~100점')}
