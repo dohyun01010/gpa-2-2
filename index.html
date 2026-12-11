@@ -35,7 +35,7 @@ button,input{font:inherit;color:inherit}
 .rows{display:flex;flex-direction:column;gap:6px}
 .rw{display:flex;flex-direction:column;gap:4px}
 .rw .h{display:flex;justify-content:space-between;gap:8px;font-size:14px}
-.rw b{font-weight:600}.rw em{font-style:normal;color:var(--red);font-size:12px;margin-left:6px}
+.rw b{font-weight:600}.rw em{font-style:normal;color:var(--red);font-size:12px;margin-right:8px}
 .tot{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .tot span{font-size:15px;font-weight:700}
 .tot .big{font-size:clamp(30px,3.6vw,38px);font-weight:700;letter-spacing:-.02em;line-height:1.1}
@@ -58,14 +58,14 @@ button,input{font:inherit;color:inherit}
 <div class="app">
 <aside class="side" aria-live="polite">
   <h1>가중총점 계산기</h1>
-  <div class="date">2학기 기말 · 9과목</div>
+  <div class="date">2학기</div>
   <div class="dash"></div>
   <div class="rows" id="rows"></div>
   <div class="dash"></div>
   <div class="tot"><span>합계</span><span class="big num" id="total">0</span></div>
   <div class="gauge tg"><i id="tg" style="width:0"></i></div>
   <div class="line num" id="of"></div>
-  <div class="lost num"><span>공제</span><span id="lost"></span></div>
+  <div class="lost num"><span>감점</span><span id="lost"></span></div>
   <div class="dash"></div>
   <div class="foot"><span id="sync"></span>
     <form class="login" id="login" hidden>
@@ -228,7 +228,7 @@ function subj(s){
 const wsum=S.reduce((a,s)=>a+100*W[s.n],0);
 function contrib(x){return ok(x.s,x.of||x.m)?(x.of?num(x.s)/x.of*num(x.m):num(x.s)):0}
 function draw(){
-  $('rows').innerHTML=S.map((s,i)=>`<div class="rw"><div class="h"><span>${esc(s.n)} ×${fmt(s.w)}</span><span class="num"><b id="rv${i}"></b><em id="rl${i}"></em></span></div></div>`).join('');
+  $('rows').innerHTML=S.map((s,i)=>`<div class="rw"><div class="h"><span>${esc(s.n)} ×${fmt(s.w)}</span><span class="num"><em id="rl${i}"></em><b id="rv${i}"></b></span></div></div>`).join('');
   $('list').innerHTML=S.map((s,i)=>`<section class="card" data-i="${i}">
     <div class="ch"><span class="n">${esc(s.n)}</span><span class="chip">×${fmt(s.w)} · ${s.p<100?`수행 ${fmt(s.p)} : 시험 ${fmt(100-s.p)}`:'수행 100%'}</span></div>
     <div class="sc num" id="sc${i}"></div>
@@ -249,7 +249,7 @@ function calc(){
     const r=subj(s),w=num(s.w),lost=r.lost;tlost+=lost*w;
     tot+=r.cur*w;
     $('sc'+i).innerHTML=r.filled?`${fmt(r.cur)}<small> → ${fmt(r.cur*w)}</small>`:'–';
-    $('dl'+i).style.color=r.filled&&lost>0.0001?'':'var(--mute)';$('dl'+i).textContent=!r.filled?'미입력':lost>0.0001?`공제 −${fmt(lost)} · 가중 −${fmt(lost*w)}`:'감점 없음';
+    $('dl'+i).style.color=r.filled&&lost>0.0001?'':'var(--mute)';$('dl'+i).textContent=!r.filled?'미입력':lost>0.0001?`감점 −${fmt(lost)} · 가중 −${fmt(lost*w)}`:'감점 없음';
     $('rv'+i).textContent=r.filled?fmt(r.cur*w):'–';
     $('rl'+i).textContent=lost>0.0001?`−${fmt(lost*w)}`:'';
     const sec=document.querySelector(`.card[data-i="${i}"]`);const warn=[];
