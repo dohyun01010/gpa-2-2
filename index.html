@@ -179,7 +179,7 @@ async function flush(){
   if(!ref||!ready)return;
   if(writing){again=true;return}
   writing=true;status('저장 중');
-  try{await ref.set({subjects:JSON.parse(JSON.stringify(S)),at:Date.now(),v:3});dirty=false;status('저장됨')}
+  try{await ref.set({subjects:JSON.parse(JSON.stringify(S)),at:Date.now(),v:3});dirty=false;status('저장됨'+(who?' · '+who:''))}
   catch(e){status('저장 실패 · 이 기기엔 남아 있음')}
   writing=false;if(again){again=false;flush()}
 }
@@ -197,7 +197,7 @@ function applyRemote(v,legacy){
 }
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pendingRemote&&!document.activeElement?.closest?.('#list input')){const n=pendingRemote;pendingRemote=null;applyRemote(n)}},0));
 // Firebase 연결: 아래 module 스크립트가 window.__fbStart를 호출
-let unsub=null;
+let unsub=null,who='';
 window.__fbStart=api=>{
   const btn=$('auth'),form=$('login'),err=t=>{$('lerr').textContent=t||''};
   if(!api){status('Firebase 설정 전 · 이 기기에만 저장됨');btn.hidden=true;form.hidden=true;return}
@@ -256,7 +256,8 @@ window.__fbStart=api=>{
     ref=null;ready=false;
     if(!u){
       if(prev||getOwn()){wipe();setOwn('')}
-      prev=null;form.hidden=false;btn.hidden=true;status('로그인하면 계정으로 저장');return}
+      prev=null;who='';form.hidden=false;btn.hidden=true;status('로그인하면 계정으로 저장');return}
+    who=(u.email||'').split('@')[0];
     const own=getOwn();if(own&&own!==u.uid)wipe();
     setOwn(u.uid);prev=u.uid;
     form.hidden=true;btn.hidden=false;err('');status('불러오는 중');
