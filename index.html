@@ -35,7 +35,7 @@ button,input{font:inherit;color:inherit}
 .rows{display:flex;flex-direction:column;gap:6px}
 .rw{display:flex;flex-direction:column;gap:4px}
 .rw .h{display:flex;justify-content:space-between;gap:8px;font-size:14px}
-.rw b{font-weight:600;display:inline-block;width:6ch;text-align:right}.rw em{font-style:normal;color:var(--red);font-size:12px;display:inline-block;width:7ch;text-align:right;margin-left:12px}
+.rw b{font-weight:600;display:inline-block;width:6ch;text-align:right}.rw em{font-style:normal;color:var(--red);font-size:12px;display:inline-block;width:7ch;text-align:right;margin-right:14px}
 .tot{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .tot span{font-size:15px;font-weight:700}
 .tot .big{font-size:clamp(30px,3.6vw,38px);font-weight:700;letter-spacing:-.02em;line-height:1.1}
@@ -228,7 +228,7 @@ function subj(s){
 const wsum=S.reduce((a,s)=>a+100*W[s.n],0);
 function contrib(x){return ok(x.s,x.of||x.m)?(x.of?num(x.s)/x.of*num(x.m):num(x.s)):0}
 function draw(){
-  $('rows').innerHTML=S.map((s,i)=>`<div class="rw"><div class="h"><span>${esc(s.n)} ×${fmt(s.w)}</span><span class="num"><b id="rv${i}"></b><em id="rl${i}"></em></span></div></div>`).join('');
+  $('rows').innerHTML=S.map((s,i)=>`<div class="rw"><div class="h"><span>${esc(s.n)} ×${fmt(s.w)}</span><span class="num"><em id="rl${i}"></em><b id="rv${i}"></b></span></div></div>`).join('');
   $('list').innerHTML=S.map((s,i)=>`<section class="card" data-i="${i}">
     <div class="ch"><span class="n">${esc(s.n)}</span><span class="chip">×${fmt(s.w)} · ${s.p<100?`수행 ${fmt(s.p)} : 시험 ${fmt(100-s.p)}`:'수행 100%'}</span></div>
     <div class="sc num" id="sc${i}"></div>
