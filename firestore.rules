@@ -1,12 +1,41 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 본인 문서만 읽기·쓰기 가능
-    // 문서 이름은 아이디(grades/ehgus). 예전 방식 문서(grades/{uid})도 본인은 읽을 수 있어서 한 번 옮겨 감
+    function signedIn() { return request.auth != null; }
+    function guestIdDoc() { return /databases/$(database)/documents/guestIds/$(request.auth.uid); }
+
+    // 점수: 본인 문서만 읽기·쓰기
+    //  - 아이디 계정: grades/아이디
+    //  - 예전 방식: grades/{uid} (다시 로그인하면 아이디 문서로 옮겨 감)
+    //  - 게스트: grades/guestN (이 익명 계정에 연결된 번호만)
     match /grades/{docId} {
-      allow read, write: if request.auth != null
-        && (request.auth.uid == docId
-            || request.auth.token.email == docId + '@gpa-2-2.local');
+      allow read, write: if signedIn() && (
+        request.auth.uid == docId
+        || request.auth.token.get('email', '') == docId + '@gpa-2-2.local'
+        || (docId.matches('guest[0-9]+')
+            && exists(guestIdDoc())
+            && docId == 'guest' + string(get(guestIdDoc()).data.n)));
+    }
+
+    // 게스트 번호 카운터: 1부터 하나씩만 올릴 수 있음
+    match /meta/counter {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.n == 1;
+      allow update: if signedIn() && request.resource.data.n == resource.data.n + 1;
+    }
+
+    // 게스트 번호별 비밀 키: 새 번호를 받을 때 한 번만 만들 수 있고, 아무도 읽을 수 없음
+    match /guestKeys/{n} {
+      allow create: if signedIn()
+        && int(n) == getAfter(/databases/$(database)/documents/meta/counter).data.n;
+    }
+
+    // 익명 계정 ↔ 게스트 번호 연결: 그 번호의 키를 아는 경우에만 (같은 브라우저 재연결)
+    match /guestIds/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid
+        && getAfter(/databases/$(database)/documents/guestKeys/$(string(request.resource.data.n))).data.key
+           == request.resource.data.key;
     }
   }
 }

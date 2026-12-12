@@ -184,14 +184,14 @@ async function flush(){
   if(!ref||!ready)return;
   if(writing){again=true;return}
   writing=true;status('저장 중');
-  try{await ref.set({id:who,...(code?{code}:{}),subjects:JSON.parse(JSON.stringify(S)),at:Date.now(),v:3});dirty=false;status('저장됨'+(who?' · '+who:''))}
+  try{await ref.set({id:who,...(code?{code}:{}),subjects:JSON.parse(JSON.stringify(S)),at:Date.now(),v:3});dirty=false;status('저장됨'+(who?' · '+label(who):''))}
   catch(e){status('저장 실패 · 이 기기엔 남아 있음')}
   writing=false;if(again){again=false;flush()}
 }
 const save=()=>{
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
   if(booting)return;
-  dirty=true;clearTimeout(timer);if(ref&&ready)timer=setTimeout(flush,600);
+  dirty=true;clearTimeout(timer);if(ref&&ready)timer=setTimeout(flush,600);else if(!ref&&needGuest)needGuest();
 };
 function applyRemote(v,legacy){
   const n=norm(v,legacy);if(!n||JSON.stringify(n)===JSON.stringify(S))return;
@@ -202,7 +202,8 @@ function applyRemote(v,legacy){
 }
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pendingRemote&&!document.activeElement?.closest?.('#list input')){const n=pendingRemote;pendingRemote=null;applyRemote(n)}},0));
 // Firebase 연결: 아래 module 스크립트가 window.__fbStart를 호출
-let unsub=null,who='',code='',pendingCode='',authTok=0;
+let unsub=null,who='',code='',pendingCode='',authTok=0,needGuest=null;
+const label=w=>/^guest\d+$/.test(w)?'게스트 '+w.slice(5):w;
 window.__fbStart=api=>{
   const btn=$('auth'),form=$('login'),err=t=>{$('lerr').textContent=t||''};
   if(!api){status('Firebase 설정 전 · 이 기기에만 저장됨');btn.hidden=true;form.hidden=true;return}
@@ -253,14 +254,50 @@ window.__fbStart=api=>{
   const OWN='gpa-2-2-owner';
   const getOwn=()=>{try{return localStorage.getItem(OWN)||''}catch(e){return''}};
   const setOwn=v=>{try{v?localStorage.setItem(OWN,v):localStorage.removeItem(OWN)}catch(e){}};
+  // 게스트: 로그인 안 한 사람도 '게스트 N'으로 저장. 이 브라우저의 번호·키를 기억해서 다시 오면 같은 번호
+  const GST='gpa-2-2-guest';
+  const getG=()=>{try{const g=JSON.parse(localStorage.getItem(GST));return g&&g.n&&g.key?g:null}catch(e){return null}};
+  const setG=g=>{try{localStorage.setItem(GST,JSON.stringify(g))}catch(e){}};
+  let guestStarting=false;
+  const startGuest=()=>{
+    if(guestStarting||api.user||!api.anon)return;
+    guestStarting=true;status('저장 중');
+    api.anon().catch(()=>{guestStarting=false;status('저장 실패 · 이 기기엔 남아 있음')});
+  };
+  needGuest=startGuest;
   const wipe=()=>{clearTimeout(timer);pendingRemote=null;dirty=false;S=SEED();lockW();booting=true;draw();booting=false};
+  // 문서 하나를 구독: 처음엔 서버 값 반영(없으면 지금 화면 값 올림), 이후 다른 기기 변경 반영
+  const subscribe=key=>{
+    ref=api.ref(key);let first=true;
+    unsub=ref.onSnapshot(snap=>{
+      if(first){
+        if(snap.metadata&&snap.metadata.fromCache&&!snap.exists)return;
+        first=false;ready=true;
+        if(snap.exists){const d=snap.data();if(dirty&&!norm(d&&d.subjects))flush();else{dirty=false;applyRemote(d&&d.subjects,false);status('저장됨 · '+label(who));if((code&&d&&d.code!==code)||(d&&d.id!==who))flush()}}
+        else{flush()}
+        return;
+      }
+      if(snap.exists&&!writing&&!dirty){const d=snap.data();applyRemote(d&&d.subjects,false)}
+    },()=>status('불러오기 실패 · 이 기기에만 저장됨'));
+  };
   let prev=null;
   api.onUser(u=>{
     if(unsub){unsub();unsub=null}
     ref=null;ready=false;authTok++;
     if(!u){
       if(prev||getOwn()){wipe();setOwn('')}
-      prev=null;who='';code='';form.hidden=false;btn.hidden=true;status('저장');return}
+      prev=null;who='';code='';form.hidden=false;btn.hidden=true;status('저장');
+      if(getG())startGuest();   // 이 브라우저에 게스트 기록이 있으면 바로 이어서 불러옴
+      return}
+    if(u.isAnonymous){
+      // 게스트: 로그인 칸은 그대로 두고, 번호를 받아(또는 기억한 번호로) 그 문서에 저장
+      guestStarting=false;code='';form.hidden=false;btn.hidden=true;status('저장 중');
+      const tok=++authTok;
+      api.guest(u.uid,getG()).then(g=>{
+        if(tok!==authTok)return;
+        setG(g);who='guest'+g.n;subscribe(who);
+      }).catch(()=>{if(tok===authTok)status('저장 실패 · 이 기기엔 남아 있음')});
+      return}
     who=(u.email||'').split('@')[0];code=pendingCode;pendingCode='';
     const own=getOwn();if(own&&own!==u.uid)wipe();
     setOwn(u.uid);prev=u.uid;
@@ -269,17 +306,7 @@ window.__fbStart=api=>{
     const key=who||u.uid,tok=++authTok;
     (api.migrate?api.migrate(u.uid,key):Promise.resolve()).catch(()=>{}).then(()=>{
       if(tok!==authTok)return;
-      ref=api.ref(key);let first=true;
-      unsub=ref.onSnapshot(snap=>{
-        if(first){
-          if(snap.metadata&&snap.metadata.fromCache&&!snap.exists)return;
-          first=false;ready=true;
-          if(snap.exists){const d=snap.data();if(dirty&&!norm(d&&d.subjects))flush();else{dirty=false;applyRemote(d&&d.subjects,false);status('저장됨 · '+(u.email||'').split('@')[0]);if(code&&d&&(d.code!==code||d.id!==who))flush()}}
-          else{flush()}
-          return;
-        }
-        if(snap.exists&&!writing&&!dirty){const d=snap.data();applyRemote(d&&d.subjects,false)}
-      },()=>status('불러오기 실패 · 이 기기에만 저장됨'));
+      subscribe(key);
     });
   });
 };
@@ -361,7 +388,7 @@ const firebaseConfig = {
 if(!firebaseConfig.apiKey){window.__fbStart(null)}
 else{
   const V='10.14.1',B=`https://www.gstatic.com/firebasejs/${V}/`;
-  const [{initializeApp},{getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,onAuthStateChanged,signOut},{getFirestore,doc,onSnapshot,setDoc,getDoc}]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
+  const [{initializeApp},{getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,onAuthStateChanged,signOut,signInAnonymously},{getFirestore,doc,onSnapshot,setDoc,getDoc,runTransaction}]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
   const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
   // 아이디를 내부용 가짜 이메일로 바꿔서 Firebase 이메일/비밀번호 로그인에 씀 (메일은 안 감)
   const mail=id=>id+'@gpa-2-2.local';
@@ -369,6 +396,16 @@ else{
     signIn:(id,pw)=>signInWithEmailAndPassword(auth,mail(id),pw),
     signUp:(id,pw)=>createUserWithEmailAndPassword(auth,mail(id),pw),
     signOut:()=>signOut(auth),
+    anon:()=>signInAnonymously(auth),
+    // 게스트 번호: 이미 받았으면 그대로, 이 브라우저에 기억한 번호가 있으면 다시 연결, 없으면 카운터로 새 번호
+    guest:async(uid,local)=>{
+      const idRef=doc(db,'guestIds',uid),cur=await getDoc(idRef);
+      if(cur.exists()){const d=cur.data();return{n:d.n,key:d.key}}
+      if(local){await setDoc(idRef,{n:local.n,key:local.key});return local}
+      const key=(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2)),cnt=doc(db,'meta','counter');
+      const n=await runTransaction(db,async tx=>{const c=await tx.get(cnt);const n=(c.exists()?c.data().n:0)+1;
+        tx.set(cnt,{n});tx.set(doc(db,'guestKeys',String(n)),{key});tx.set(idRef,{n,key});return n});
+      return{n,key}},
     onUser:cb=>onAuthStateChanged(auth,u=>{api.user=u;cb(u)}),
     migrate:async(uid,key)=>{if(!key||key===uid)return;const nd=doc(db,'grades',key);
       if((await getDoc(nd)).exists())return;const od=await getDoc(doc(db,'grades',uid));
