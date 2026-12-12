@@ -179,7 +179,7 @@ async function flush(){
   if(!ref||!ready)return;
   if(writing){again=true;return}
   writing=true;status('저장 중');
-  try{await ref.set({subjects:JSON.parse(JSON.stringify(S)),at:Date.now(),v:3});dirty=false;status('저장됨'+(who?' · '+who:''))}
+  try{await ref.set({id:who,subjects:JSON.parse(JSON.stringify(S)),at:Date.now(),v:3});dirty=false;status('저장됨'+(who?' · '+who:''))}
   catch(e){status('저장 실패 · 이 기기엔 남아 있음')}
   writing=false;if(again){again=false;flush()}
 }
