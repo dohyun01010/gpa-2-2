@@ -147,7 +147,7 @@ button,input{font:inherit;color:inherit}
 const KEY='gpa-weighted-2-2-v3',OLDKEY='gpa-weighted-2-2-v2';
 const it=(n,m,of,by)=>({n,m,s:'',...(of?{of}:{}),...(by?{by}:{})});
 const SEED=()=>[
- {n:'자설',p:60,items:[it('영상 쪽지시험',15,0,'경태쌤'),it('PLC 기초 서술형',15,0,'경태쌤'),it('전장 회로 해석',15,0,'지현쌤'),it('O/X 퀴즈',15,0,'지현쌤')]},
+ {n:'자설',p:60,items:[it('영상 쪽지시험',15,0,'경태쌤'),it('PLC 서술형',15,0,'경태쌤'),it('전장 회로 해석',15,0,'지현쌤'),it('O/X 퀴즈',15,0,'지현쌤')]},
  {n:'일본어',p:40,items:[it('padlet',10),it('단어',15),it('노래',15)]},
  {n:'영어',p:60,items:[it('듣기',20),it('쓰기',20),it('단어',20)]},
  {n:'회로',p:50,items:[it('태도',20),it('유도',20),it('AI',10)]},
@@ -158,6 +158,8 @@ const SEED=()=>[
  {n:'체육',p:100,items:[{n:'기본점수',m:10,s:10,fixed:true},it('서브',30),it('경기 1',30),it('경기 2',30)]}
 ].map(s=>({...s,w:1,e:''}));
 let S;
+// 항목 이름을 바꿨을 때 예전 이름으로 저장된 점수도 이어받기
+const OLDN={'PLC 서술형':['PLC 기초 서술형']};
 const W={'자설':3,'일본어':3,'영어':3,'회로':3,'설계':3,'사회':3,'반장':3,'실무':6,'체육':2};
 const lockW=()=>S.forEach(s=>s.w=W[s.n]);
 // 구조(과목·비율·항목·배점)는 항상 메모 기준, 저장값에서는 득점과 시험 점수만 가져옴
@@ -167,7 +169,7 @@ function norm(v,legacy){
   const base=SEED();const keep=x=>x!=null&&x!==''&&!(legacy&&Number(x)===0);
   base.forEach(b=>{const o=v.find(s=>s&&s.n===b.n);if(!o)return;
     if(keep(o.e))b.e=o.e;
-    b.items.forEach(x=>{const ox=Array.isArray(o.items)&&o.items.find(y=>y&&y.n===x.n);if(ox&&keep(ox.s)&&!x.fixed)x.s=ox.s});});
+    b.items.forEach(x=>{const ox=Array.isArray(o.items)&&o.items.find(y=>y&&(y.n===x.n||(OLDN[x.n]||[]).includes(y.n)));if(ox&&keep(ox.s)&&!x.fixed)x.s=ox.s});});
   return base;
 }
 try{S=norm(JSON.parse(localStorage.getItem(KEY)))||norm(JSON.parse(localStorage.getItem(OLDKEY)),true)}catch(e){}
