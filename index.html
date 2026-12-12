@@ -85,7 +85,7 @@ button,input{font:inherit;color:inherit}
   <div class="foot"><span id="sync"></span>
     <form class="login" id="login" hidden>
       <input id="lid" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="아이디" aria-label="아이디">
-      <input id="lpw" name="code" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="식별 비번" aria-label="식별 비번">
+      <input id="lpw" name="code" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="비번" aria-label="비번">
       <div class="lb"><button type="submit" class="go" id="lgo">로그인</button></div>
       <button type="button" class="ghost" id="lmk">아이디 생성</button>
       <div class="err" id="lerr" role="alert"></div>
@@ -99,7 +99,7 @@ button,input{font:inherit;color:inherit}
     <label for="mid">아이디</label>
     <input id="mid" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="예: ehgus" aria-describedby="hid">
     <small class="hint" id="hid">영문·숫자 3~20자</small>
-    <label for="mpw">식별 비번</label>
+    <label for="mpw">비번</label>
     <input id="mpw" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="6자 이상">
     <div class="err" id="merr" role="alert"></div>
     <div class="lb"><button type="button" class="reset" id="mcancel">취소</button><button type="submit" class="go" id="mgo" disabled>생성</button></div>
@@ -200,14 +200,14 @@ let unsub=null,who='',code='',pendingCode='';
 window.__fbStart=api=>{
   const btn=$('auth'),form=$('login'),err=t=>{$('lerr').textContent=t||''};
   if(!api){status('Firebase 설정 전 · 이 기기에만 저장됨');btn.hidden=true;form.hidden=true;return}
-  const MSG={'auth/invalid-credential':'아이디나 식별 비번이 틀렸어요','auth/wrong-password':'아이디나 식별 비번이 틀렸어요','auth/user-not-found':'아이디나 식별 비번이 틀렸어요','auth/invalid-email':'아이디 형식이 맞지 않아요','auth/email-already-in-use':'이미 있는 아이디예요','auth/weak-password':'식별 비번은 6자 이상','auth/admin-restricted-operation':'새 계정 만들기는 막혀 있어요','auth/operation-not-allowed':'새 계정 만들기는 막혀 있어요','auth/too-many-requests':'시도가 너무 많아요. 잠시 뒤에 다시','auth/network-request-failed':'인터넷 연결을 확인해 주세요'};
+  const MSG={'auth/invalid-credential':'아이디나 비번이 틀렸어요','auth/wrong-password':'아이디나 비번이 틀렸어요','auth/user-not-found':'아이디나 비번이 틀렸어요','auth/invalid-email':'아이디 형식이 맞지 않아요','auth/email-already-in-use':'이미 있는 아이디예요','auth/weak-password':'비번은 6자 이상','auth/admin-restricted-operation':'새 계정 만들기는 막혀 있어요','auth/operation-not-allowed':'새 계정 만들기는 막혀 있어요','auth/too-many-requests':'시도가 너무 많아요. 잠시 뒤에 다시','auth/network-request-failed':'인터넷 연결을 확인해 주세요'};
   let busy=false;
   const ID_RE=/^[a-z0-9._-]{3,20}$/;
   form.onsubmit=async e=>{
     e.preventDefault();if(busy)return;
     const id=$('lid').value.trim().toLowerCase(),pw=$('lpw').value;
     if(!ID_RE.test(id))return err('아이디는 영문 소문자·숫자 3~20자');
-    if(pw.length<6)return err('식별 비번은 6자 이상');
+    if(pw.length<6)return err('비번은 6자 이상');
     busy=true;err('');$('lgo').disabled=true;
     pendingCode=pw;try{await api.signIn(id,pw);$('lpw').value=''}
     catch(e){err(MSG[e&&e.code]||'로그인 실패 · '+((e&&e.code)||''))}
