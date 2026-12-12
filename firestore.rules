@@ -1,9 +1,12 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 로그인한 본인 문서(grades/{자기 uid})만 읽기·쓰기 가능
-    match /grades/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+    // 본인 문서만 읽기·쓰기 가능
+    // 문서 이름은 아이디(grades/ehgus). 예전 방식 문서(grades/{uid})도 본인은 읽을 수 있어서 한 번 옮겨 감
+    match /grades/{docId} {
+      allow read, write: if request.auth != null
+        && (request.auth.uid == docId
+            || request.auth.token.email == docId + '@gpa-2-2.local');
     }
   }
 }

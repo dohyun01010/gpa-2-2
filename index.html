@@ -27,7 +27,8 @@ button,input{font:inherit;color:inherit}
 <body>
 <style>
 .app{display:flex;gap:24px;padding:clamp(16px,3vw,32px);max-width:1400px;margin:0 auto;align-items:flex-start}
-.side{width:360px;flex:none;position:sticky;top:clamp(16px,3vw,32px);background:var(--card);padding:26px 24px 20px;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(0,0,0,.12);max-height:calc(100vh - 64px);overflow:auto}
+.col{width:360px;flex:none;position:sticky;top:clamp(16px,3vw,32px);display:flex;flex-direction:column;gap:14px;max-height:calc(100vh - 64px);overflow:auto}
+.side{background:var(--card);padding:26px 24px 20px;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(0,0,0,.12);flex:none;overflow:auto}
 .side h1{margin:0;font-size:18px;font-weight:700;text-align:center}
 .side .date{font-size:12px;color:var(--mute);text-align:center;margin-top:2px}
 .gauge{height:6px;background:var(--track);border-radius:3px;overflow:hidden}
@@ -69,9 +70,10 @@ button,input{font:inherit;color:inherit}
 .go{flex:1;height:44px;border:0;background:var(--ink);color:var(--card);font-weight:600;cursor:pointer;transition:opacity .15s}
 .go:hover{opacity:.85}.go:active{transform:scale(.98)}.go:disabled{opacity:.5;cursor:default}
 .err{color:var(--red);font-size:12px;min-height:18px}
-@media(max-width:820px){.app{flex-direction:column;align-items:stretch}.side{width:100%;position:static;max-height:none}.grid{width:100%}}
+@media(max-width:820px){.app{flex-direction:column;align-items:stretch}.col{width:100%;position:static;max-height:none;overflow:visible}.grid{width:100%}}
 </style>
 <div class="app">
+<div class="col">
 <aside class="side" aria-live="polite">
   <h1>가중총점 계산기</h1>
   <div class="dash"></div>
@@ -81,7 +83,8 @@ button,input{font:inherit;color:inherit}
   <div class="gauge tg"><i id="tg" style="width:0"></i></div>
   <div class="line num" id="of"></div>
   <div class="lost num"><span>감점</span><span id="lost"></span></div>
-  <div class="dash"></div>
+</aside>
+<section class="side acct" aria-label="계정">
   <div class="foot"><span id="sync"></span>
     <form class="login" id="login" hidden>
       <input id="lid" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="아이디" aria-label="아이디">
@@ -91,7 +94,8 @@ button,input{font:inherit;color:inherit}
       <div class="err" id="lerr" role="alert"></div>
     </form>
     <button class="reset" id="auth" hidden>로그아웃</button><button class="reset" id="reset">모두 지우기</button></div>
-</aside>
+</section>
+</div>
 <dialog class="mkd" id="mkd" aria-labelledby="mkt">
   <form id="mkf" novalidate>
     <h2 id="mkt">아이디 생성</h2>
@@ -196,7 +200,7 @@ function applyRemote(v,legacy){
 }
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pendingRemote&&!document.activeElement?.closest?.('#list input')){const n=pendingRemote;pendingRemote=null;applyRemote(n)}},0));
 // Firebase 연결: 아래 module 스크립트가 window.__fbStart를 호출
-let unsub=null,who='',code='',pendingCode='';
+let unsub=null,who='',code='',pendingCode='',authTok=0;
 window.__fbStart=api=>{
   const btn=$('auth'),form=$('login'),err=t=>{$('lerr').textContent=t||''};
   if(!api){status('Firebase 설정 전 · 이 기기에만 저장됨');btn.hidden=true;form.hidden=true;return}
@@ -251,7 +255,7 @@ window.__fbStart=api=>{
   let prev=null;
   api.onUser(u=>{
     if(unsub){unsub();unsub=null}
-    ref=null;ready=false;
+    ref=null;ready=false;authTok++;
     if(!u){
       if(prev||getOwn()){wipe();setOwn('')}
       prev=null;who='';code='';form.hidden=false;btn.hidden=true;status('로그인하면 계정으로 저장');return}
@@ -259,17 +263,22 @@ window.__fbStart=api=>{
     const own=getOwn();if(own&&own!==u.uid)wipe();
     setOwn(u.uid);prev=u.uid;
     form.hidden=true;btn.hidden=false;err('');status('불러오는 중');
-    ref=api.ref(u.uid);let first=true;
-    unsub=ref.onSnapshot(snap=>{
-      if(first){
-        if(snap.metadata&&snap.metadata.fromCache&&!snap.exists)return;
-        first=false;ready=true;
-        if(snap.exists){const d=snap.data();if(dirty&&!norm(d&&d.subjects))flush();else{dirty=false;applyRemote(d&&d.subjects,false);status('저장됨 · '+(u.email||'').split('@')[0]);if(code&&d&&(d.code!==code||d.id!==who))flush()}}
-        else{flush()}
-        return;
-      }
-      if(snap.exists&&!writing&&!dirty){const d=snap.data();applyRemote(d&&d.subjects,false)}
-    },()=>status('불러오기 실패 · 이 기기에만 저장됨'));
+    // 문서 이름 = 아이디 (콘솔에서 바로 누구 건지 보이게). 예전 uid 문서가 있으면 한 번 옮김
+    const key=who||u.uid,tok=++authTok;
+    (api.migrate?api.migrate(u.uid,key):Promise.resolve()).catch(()=>{}).then(()=>{
+      if(tok!==authTok)return;
+      ref=api.ref(key);let first=true;
+      unsub=ref.onSnapshot(snap=>{
+        if(first){
+          if(snap.metadata&&snap.metadata.fromCache&&!snap.exists)return;
+          first=false;ready=true;
+          if(snap.exists){const d=snap.data();if(dirty&&!norm(d&&d.subjects))flush();else{dirty=false;applyRemote(d&&d.subjects,false);status('저장됨 · '+(u.email||'').split('@')[0]);if(code&&d&&(d.code!==code||d.id!==who))flush()}}
+          else{flush()}
+          return;
+        }
+        if(snap.exists&&!writing&&!dirty){const d=snap.data();applyRemote(d&&d.subjects,false)}
+      },()=>status('불러오기 실패 · 이 기기에만 저장됨'));
+    });
   });
 };
 
@@ -350,7 +359,7 @@ const firebaseConfig = {
 if(!firebaseConfig.apiKey){window.__fbStart(null)}
 else{
   const V='10.14.1',B=`https://www.gstatic.com/firebasejs/${V}/`;
-  const [{initializeApp},{getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,onAuthStateChanged,signOut},{getFirestore,doc,onSnapshot,setDoc}]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
+  const [{initializeApp},{getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,onAuthStateChanged,signOut},{getFirestore,doc,onSnapshot,setDoc,getDoc}]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
   const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
   // 아이디를 내부용 가짜 이메일로 바꿔서 Firebase 이메일/비밀번호 로그인에 씀 (메일은 안 감)
   const mail=id=>id+'@gpa-2-2.local';
@@ -359,6 +368,9 @@ else{
     signUp:(id,pw)=>createUserWithEmailAndPassword(auth,mail(id),pw),
     signOut:()=>signOut(auth),
     onUser:cb=>onAuthStateChanged(auth,u=>{api.user=u;cb(u)}),
+    migrate:async(uid,key)=>{if(!key||key===uid)return;const nd=doc(db,'grades',key);
+      if((await getDoc(nd)).exists())return;const od=await getDoc(doc(db,'grades',uid));
+      if(od.exists())await setDoc(nd,{...od.data(),id:key})},
     ref:uid=>{const d=doc(db,'grades',uid);return{
       set:o=>setDoc(d,o,{merge:true}),
       onSnapshot:(cb,err)=>onSnapshot(d,s=>cb({exists:s.exists(),data:()=>s.data(),metadata:s.metadata}),err)}}};
