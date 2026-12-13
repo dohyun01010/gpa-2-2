@@ -3,15 +3,18 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function guestIdDoc() { return /databases/$(database)/documents/guestIds/$(request.auth.uid); }
+    function nameDoc(n) { return /databases/$(database)/documents/names/$(n); }
+    function notAnon() { return request.auth.token.firebase.sign_in_provider != 'anonymous'; }
 
     // 점수: 본인 문서만 읽기·쓰기
-    //  - 아이디 계정: grades/아이디
+    //  - 이름 계정: grades/이름 (names/이름 이 내 uid일 때)
     //  - 예전 방식: grades/{uid} (다시 로그인하면 아이디 문서로 옮겨 감)
     //  - 게스트: grades/guestN (이 익명 계정에 연결된 번호만)
     match /grades/{docId} {
       allow read, write: if signedIn() && (
         request.auth.uid == docId
         || request.auth.token.get('email', '') == docId + '@gpa-2-2.local'
+        || (exists(nameDoc(docId)) && get(nameDoc(docId)).data.uid == request.auth.uid)
         || (docId.matches('guest[0-9]+')
             && exists(guestIdDoc())
             && docId == 'guest' + string(get(guestIdDoc()).data.n)));
@@ -36,6 +39,20 @@ service cloud.firestore {
       allow create: if signedIn() && request.auth.uid == uid
         && getAfter(/databases/$(database)/documents/guestKeys/$(string(request.resource.data.n))).data.key
            == request.resource.data.key;
+    }
+
+    // 이름 → 계정: 있는지 확인(목록 보기는 불가), 계정마다 이름 하나만 한 번 등록
+    match /names/{name} {
+      allow get: if true;
+      allow create: if signedIn() && notAnon()
+        && !name.matches('guest[0-9]+')
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.name == name;
+    }
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && notAnon() && request.auth.uid == uid
+        && getAfter(nameDoc(request.resource.data.name)).data.uid == uid;
     }
   }
 }
