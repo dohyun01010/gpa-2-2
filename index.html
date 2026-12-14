@@ -6,7 +6,8 @@
 <title>2-2 기말 가중총점</title>
 <meta name="description" content="과목별 수행평가 득점과 기말고사 원점수를 넣으면 비율대로 환산하고 가중치를 곱해 가중총점과 깎인 점수를 보여주는 성적 계산기. 베이지 바탕에 흰 영수증 종이, 고정폭 글꼴, 점선 구분선과 합계에만 파란 게이지가 있는 계산서 스타일 태블릿 화면.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Nanum+Gothic+Coding:wght@400;700&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Nanum+Gothic+Coding:wght@400;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Nanum+Gothic+Coding:wght@400;700&display=swap"></noscript>
 <style>
 /* VOICE 영수증처럼 담백하고 정확하게
    IDEA 가중총점 계산서 — 왼쪽 영수증, 오른쪽 과목별 쪽지
@@ -383,8 +384,8 @@ const firebaseConfig = {
 if(!firebaseConfig.apiKey){window.__fbStart(null)}
 else{
   const V='10.14.1',B=`https://www.gstatic.com/firebasejs/${V}/`;
-  const [{initializeApp},{getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,onAuthStateChanged,signOut,signInAnonymously},{getFirestore,doc,onSnapshot,setDoc,getDoc,runTransaction,writeBatch}]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
-  const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+  const [{initializeApp},{getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,onAuthStateChanged,signOut,signInAnonymously},{initializeFirestore,doc,onSnapshot,setDoc,getDoc,runTransaction,writeBatch}]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
+  const app=initializeApp(firebaseConfig),auth=getAuth(app),db=initializeFirestore(app,{experimentalAutoDetectLongPolling:true});
   // 아이디를 내부용 가짜 이메일로 바꿔서 Firebase 이메일/비밀번호 로그인에 씀 (메일은 안 감)
   // 이름을 내부 이메일로: 영문 소문자·숫자 이름은 그대로(예전 아이디와 같음), 한글 등은 x-16진수
   const hex=t=>[...new TextEncoder().encode(t)].map(b=>b.toString(16).padStart(2,'0')).join('');
