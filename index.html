@@ -209,7 +209,7 @@ window.__fbStart=api=>{
   let busy=false;
   // 이름: 한글·영문·숫자·공백·_-. (1~10자, 내부 이메일 길이 제한 때문). 영문은 소문자로 맞춤
   const normName=v=>v.trim().replace(/\s+/g,' ').replace(/[A-Z]/g,c=>c.toLowerCase());
-  const NAME_RE=/^[가-힣a-z0-9 _.-]{1,10}$/;
+  const NAME_RE=/^[ㄱ-ㅎㅏ-ㅣ가-힣a-z0-9 _.-]{1,10}$/;
   const nameErr=n=>!n?'이름을 적어 주세요':!NAME_RE.test(n)?'이름은 한글·영문·숫자 10자까지':/^x-/.test(n)||/^guest\d+$/.test(n)?'이 이름은 쓸 수 없어요':'';
   form.onsubmit=async e=>{
     e.preventDefault();if(busy)return;
