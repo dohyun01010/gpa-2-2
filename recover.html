@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>점수 복구</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:16px;line-height:1.5;color:#111;background:#fff}
+h1{font-size:20px;margin:0 0 4px}
+p.n{color:#555;margin:0 0 14px;font-size:14px}
+.s{border:1px solid #ccc;border-radius:8px;padding:10px 12px;margin:0 0 10px}
+.s b{font-size:16px}
+table{border-collapse:collapse;width:100%;margin-top:4px;font-size:15px}
+td{padding:3px 4px;border-top:1px solid #eee}
+td.v{text-align:right;font-weight:700;white-space:nowrap}
+textarea{width:100%;height:160px;font-family:monospace;font-size:12px;box-sizing:border-box}
+button{font-size:15px;padding:8px 14px;margin:6px 0}
+.e{color:#b00;font-weight:700}
+</style></head><body>
+<h1>이 기기에 저장된 점수</h1>
+<p class="n">서버에 접속하지 않고 이 브라우저에 남은 값만 보여줘요. 전부 스크린샷 찍거나 아래 복사 버튼을 눌러 보내 주세요.</p>
+<div id="out"></div>
+<button id="cp">원본 데이터 복사</button>
+<textarea id="raw" readonly></textarea>
+<script>
+var keys=['gpa-weighted-2-2-v3','gpa-weighted-2-2-v2','gpa-2-2-owner','gpa-2-2-guest'];
+var all={},out=document.getElementById('out'),html='';
+try{for(var i=0;i<keys.length;i++){all[keys[i]]=localStorage.getItem(keys[i])}}catch(e){html='<p class="e">저장소를 읽을 수 없음: '+e.message+'</p>'}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function show(raw,label){
+  var v;try{v=JSON.parse(raw)}catch(e){return}
+  if(!v||!v.length)return;
+  html+='<p class="n">['+label+']</p>';
+  for(var i=0;i<v.length;i++){var s=v[i];if(!s)continue;
+    html+='<div class="s"><b>'+esc(s.n)+'</b>'+(s.e!==''&&s.e!=null?' · 시험 '+esc(s.e):'')+'<table>';
+    var it=s.items||[];for(var j=0;j<it.length;j++){var x=it[j]||{};
+      html+='<tr><td>'+esc(x.n)+' <small>/'+esc(x.of||x.m)+'</small></td><td class="v">'+(x.s===''||x.s==null?'-':esc(x.s))+'</td></tr>'}
+    html+='</table></div>'}
+}
+show(all['gpa-weighted-2-2-v3'],'현재 저장본');
+show(all['gpa-weighted-2-2-v2'],'예전 저장본');
+if(!html)html='<p class="e">이 브라우저에는 저장된 점수가 없어요.</p>';
+out.innerHTML=html;
+var raw=document.getElementById('raw');raw.value=JSON.stringify(all);
+document.getElementById('cp').onclick=function(){raw.select();try{document.execCommand('copy');this.textContent='복사됨'}catch(e){}};
+</script>
+</body></html>
