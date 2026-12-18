@@ -48,6 +48,7 @@ window.addEventListener('error',function(e){try{var d=document.getElementById('j
 .tot .big{font-size:clamp(30px,3.6vw,38px);font-weight:700;letter-spacing:-.02em;line-height:1.1}
 .tg{height:10px;border-radius:5px;margin:8px 0 6px}.tg i{border-radius:5px}
 .line{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+.avg{display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-top:2px}.avg small{font-weight:400;color:var(--mute)}
 .lost{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--red);margin-top:2px}
 .foot{display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--mute);text-align:center}
 .reset{border:0;background:none;color:var(--mute);font-size:12px;min-height:44px;padding:0;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;transition:color .15s}
@@ -91,6 +92,7 @@ window.addEventListener('error',function(e){try{var d=document.getElementById('j
   <div class="gauge tg"><i id="tg" style="width:0"></i></div>
   <div class="line num" id="of"></div>
   <div class="lost num"><span>감점</span><span id="lost"></span></div>
+  <div class="avg num"><span>시험 평균 <small id="avgn"></small></span><span id="avg">–</span></div>
   <div class="foot clr"><button class="reset" id="reset">모두 지우기</button></div>
 </aside>
 <section class="side acct" aria-label="계정">
@@ -361,6 +363,8 @@ function calc(){
   $('total').textContent=fmt(tot);
   $('of').innerHTML=`<span>만점 ${fmt(wsum)}</span><span>${fmt(tot/wsum*100)}%</span>`;
   $('lost').textContent=tlost>0.0001?`−${fmt(tlost)}`:'0';
+  const ex=S.filter(s=>s.p<100&&ok(s.e,100)&&has(s.e)).map(s=>num(s.e));
+  $('avg').textContent=ex.length?fmt(ex.reduce((a,b)=>a+b,0)/ex.length):'–';$('avgn').textContent=ex.length?`${ex.length}과목`:'';
   $('tg').style.width=Math.max(0,Math.min(100,tot/wsum*100))+'%';
   save();
 }
