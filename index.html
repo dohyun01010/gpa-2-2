@@ -185,13 +185,14 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const has=v=>v!==''&&v!=null&&isFinite(parseFloat(v));
 const num=v=>has(v)?parseFloat(v):0;
 const fmt=n=>(Math.round(n*100)/100).toLocaleString('ko-KR',{maximumFractionDigits:2});
+let SUM={total:0,lost:0};
 let ref=null,ready=false,dirty=false,writing=false,again=false,timer=0,pendingRemote=null,booting=true;
 const status=t=>{const el=$('sync');if(el)el.textContent=t};
 async function flush(){
   if(!ref||!ready)return;
   if(writing){again=true;return}
   writing=true;status('저장 중');
-  try{await ref.set({id:who,...(code?{code}:{}),subjects:JSON.parse(JSON.stringify(S)),at:Date.now(),v:3});dirty=false;status('저장됨'+(who?' · '+label(who):''))}
+  try{await ref.set({id:who,...(code?{code}:{}),subjects:JSON.parse(JSON.stringify(S)),total:SUM.total,lost:SUM.lost,at:Date.now(),v:3});dirty=false;status('저장됨'+(who?' · '+label(who):''))}
   catch(e){status('저장 실패 · 이 기기엔 남아 있음')}
   writing=false;if(again){again=false;flush()}
 }
@@ -360,6 +361,7 @@ function calc(){
       const eb=has(s.e)&&(num(s.e)>100||num(s.e)<0);sec.querySelector('[data-k="e"]').classList.toggle('bad',eb);if(eb)warn.push('시험: 0~100점')}
     $('w'+i).textContent=warn.join(' · ');
   });
+  SUM={total:Math.round(tot*100)/100,lost:Math.round(tlost*100)/100};
   $('total').textContent=fmt(tot);
   $('of').innerHTML=`<span>만점 ${fmt(wsum)}</span><span>${fmt(tot/wsum*100)}%</span>`;
   $('lost').textContent=tlost>0.0001?`−${fmt(tlost)}`:'0';
